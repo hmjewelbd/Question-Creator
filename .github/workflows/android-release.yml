@@ -2,8 +2,10 @@ name: Build Android APK & Publish Release
 
 on:
   push:
-    branches: [ main, master ]
-    tags: [ 'v*' ]
+    branches:
+      - '**'
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -22,36 +24,51 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses || true
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Ensure debug keystore exists for CI build
+      - name: Prepare debug keystore
         run: |
           if [ ! -f debug.keystore ]; then
-            keytool -genkey -v -keystore debug.keystore -storepass android \
-              -alias androiddebugkey -keypass android -keyalg RSA \
-              -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkey -v -keystore debug.keystore -storepass android \
+                -alias androiddebugkey -keypass android -keyalg RSA \
+                -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
           fi
 
-      - name: Make gradlew executable
-        run: chmod +x ./gradlew
-
       - name: Build installable APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew :app:assembleDebug --stacktrace
+          else
+            gradle :app:assembleDebug --stacktrace
+          fi
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Proshnopotro.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Proshnopotro-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/Proshnopotro.apk
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build-{0}', github.run_number) }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('release-{0}', github.run_number) }}
           name: "প্রশ্নপত্র APK (${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('Build #{0}', github.run_number) }})"
+          make_latest: "true"
           body: |
             বাংলাদেশের NCTB সিলেবাসভিত্তিক স্মার্ট প্রশ্নপত্র নির্মাতা Android অ্যাপ।
-            নিচের `app-debug.apk` ফাইলটি ডাউনলোড করে সরাসরি আপনার Android ফোনে ইনস্টল করুন।
-          files: app/build/outputs/apk/debug/app-debug.apk
+            নিচের **Proshnopotro.apk** ফাইলটি ডাউনলোড করে সরাসরি আপনার Android ফোনে ইনস্টল করুন।
+          files: app/build/outputs/apk/debug/Proshnopotro.apk
