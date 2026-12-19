@@ -1,0 +1,6 @@
+{
+  "name": "প্রশ্নপত্র",
+  "description": "বাংলাদেশের NCTB সিলেবাস অনুযায়ী এআই প্রশ্নপত্র নির্মাতা, পিডিএফ ডাউনলোড ও প্রিন্ট অ্যাপ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
